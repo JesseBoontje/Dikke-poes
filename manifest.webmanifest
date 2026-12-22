@@ -1,0 +1,10 @@
+{
+  "name": "Dikke Poes Zoekboek",
+  "short_name": "Dikke Poes",
+  "description": "Interactief Nederlands karton- en zoekboek voor kinderen van 1,5 jaar met 8 zoekplaten, gesproken woordjes en slaap-slot.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5EFE3",
+  "theme_color": "#F5EFE3"
+}

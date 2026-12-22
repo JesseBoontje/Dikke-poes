@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#F5EFE3" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta
+      name="description"
+      content="Dikke Poes Zoekboek: interactief Nederlands prentenboekspel in staande telefoonweergave voor kinderen van 1,5 jaar, met 8 zoekplaten, woordjes en slaap-slot."
+    />
+    <title>Dikke Poes Zoekboek (1,5 jaar)</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23F5EFE3'/%3E%3Cpath d='M16 24 L13 10 L26 18 Q32 16 38 18 L51 10 L48 24 C54 31 54 44 47 51 C41 56 23 56 17 51 C10 44 10 31 16 24 Z' fill='%23E45D15' stroke='%232C1A10' stroke-width='3' stroke-linejoin='round'/%3E%3Cellipse cx='25' cy='34' rx='4' ry='5' fill='%23FFFDF7' stroke='%232C1A10' stroke-width='2'/%3E%3Cellipse cx='39' cy='34' rx='4' ry='5' fill='%23FFFDF7' stroke='%232C1A10' stroke-width='2'/%3E%3Ccircle cx='25.5' cy='34.5' r='2' fill='%232C1A10'/%3E%3Ccircle cx='39.5' cy='34.5' r='2' fill='%232C1A10'/%3E%3C/svg%3E"
+    />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div class="phone-shell">
+      <main class="book-frame" id="app-frame">
+        <!-- Hoofdtitel voor schermlezers; zichtbare plaat-titel staat handgeschreven in de prent -->
+        <h1 class="sr-only" id="screen-title">Dikke Poes Zoekboek: In de woonkamer</h1>
+
+        <!-- Discreet 2-seconden ouder-slot rechtsboven (altijd bereikbaar, ook tijdens slaapstand) -->
+        <header class="parent-corner">
+          <button
+            type="button"
+            id="parent-btn"
+            class="parent-hold-btn"
+            aria-label="Oudermenu (houd 2 seconden ingedrukt)"
+          >
+            <svg class="hold-ring" viewBox="0 0 48 48" aria-hidden="true">
+              <circle cx="24" cy="24" r="21"></circle>
+            </svg>
+            <svg class="lock-glyph" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M7.5 10.5 V7.8 C7.5 5.1 9.5 3.2 12 3.2 C14.5 3.2 16.5 5.1 16.5 7.8 V10.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+              />
+              <rect
+                x="5.5"
+                y="10.5"
+                width="13"
+                height="10"
+                rx="2.4"
+                fill="#F5EFE3"
+                stroke="currentColor"
+                stroke-width="2"
+              />
+              <circle cx="12" cy="15.3" r="1.5" fill="currentColor" />
+            </svg>
+            <span class="hold-hint" id="hold-hint">Ouders: houd 2 sec. vast</span>
+          </button>
+        </header>
+
+        <!-- Kartonboek-binnenwerk: grote prent + authentieke blauwe zoekboek-plaatjesrand onderaan -->
+        <div class="book-spread" id="book-spread">
+          <div class="illustration-well" id="illustration-well">
+            <!-- Gesproken-woord kaartje in zoekboekstijl -->
+            <div class="word-callout" id="word-callout" aria-live="polite">
+              <svg class="word-callout-icon" id="word-callout-icon" viewBox="-38 -38 76 76" aria-hidden="true"></svg>
+              <span class="word-callout-text" id="word-callout-text"></span>
+            </div>
+
+            <!-- Interactieve prent -->
+            <div id="stage" class="scene-stage"></div>
+
+            <!-- Zachte schemering in de laatste minuut voor bedtijd -->
+            <div class="twilight-veil" id="twilight-overlay" aria-hidden="true">
+              <div class="twilight-note">Het wordt langzaam avond...</div>
+            </div>
+          </div>
+
+          <!-- Authentieke duifblauwe zoekboek-rand met de 4 tikbare woordjes van de huidige plaat -->
+          <footer class="zoekrand" id="zoekrand" aria-label="Woordjes op deze bladzijde"></footer>
+        </div>
+
+        <!-- Bedtijd-ritueel (rekken & gapen -> zwaaien -> slapen in mandje op slot) -->
+        <section
+          class="bedtime-overlay"
+          id="bedtime-overlay"
+          aria-hidden="true"
+          aria-label="Slaapstand"
+        >
+          <div class="bedtime-sky-decor" aria-hidden="true">
+            <svg viewBox="0 0 320 90" class="bedtime-sky-svg">
+              <path
+                d="M 254 18 C 236 21, 228 43, 242 59 C 254 71, 272 69, 280 61 C 262 61, 251 43, 260 26 C 264 20, 268 18, 254 18 Z"
+                fill="#F4E9BE"
+                stroke="#2C1A10"
+                stroke-width="1.8"
+              />
+              <path d="M 56 26 L 59 35 L 68 36 L 61 42 L 63 51 L 56 46 L 49 51 L 51 42 L 44 36 L 53 35 Z" fill="#EBC73B" />
+              <path d="M 134 14 L 136 20 L 143 21 L 138 25 L 139 32 L 134 28 L 129 32 L 130 25 L 125 21 L 132 20 Z" fill="#EBC73B" />
+              <circle cx="96" cy="48" r="2.2" fill="#F4E9BE" />
+              <circle cx="192" cy="36" r="2.4" fill="#F4E9BE" />
+            </svg>
+          </div>
+          <div class="bedtime-cat-stage" id="bedtime-cat"></div>
+          <h2 class="bedtime-title" id="bedtime-title">Dag dag!</h2>
+          <p class="bedtime-sub" id="bedtime-sub">
+            Wat hebben we fijn gespeeld. De poes gaat lekker slapen.
+          </p>
+          <p class="bedtime-parent-note">
+            Ouders: houd het slotje rechtsboven 2 seconden vast om te ontgrendelen
+          </p>
+        </section>
+
+        <!-- Kartonboek-voorkant bij opstarten (ontgrendelt Web Audio bij eerste tik) -->
+        <section
+          class="cover-overlay"
+          id="splash-overlay"
+          role="dialog"
+          aria-labelledby="cover-book-title"
+        >
+          <div class="cover-cardboard">
+            <div class="cover-margin-items cover-margin-top" aria-hidden="true" id="cover-items-top"></div>
+
+            <div class="cover-title-block">
+              <p class="cover-author">Voor kleine speurneuzen</p>
+              <h2 class="cover-book-title" id="cover-book-title">
+                <span class="letter-olive">D</span><span class="letter-olive">i</span><span class="letter-blue">k</span><span class="letter-blue">k</span><span class="letter-olive">e</span>
+                <span class="letter-teal">P</span><span class="letter-olive">o</span><span class="letter-blue">e</span><span class="letter-teal">s</span>
+              </h2>
+              <div class="cover-ribbon">
+                <span>Zoekboek</span>
+              </div>
+            </div>
+
+            <div class="cover-medallion" id="cover-medallion" aria-hidden="true"></div>
+
+            <button type="button" id="splash-play-btn" class="cover-open-btn">
+              Boek openen
+            </button>
+
+            <div class="cover-margin-items cover-margin-bottom" aria-hidden="true" id="cover-items-bottom"></div>
+          </div>
+        </section>
+
+        <!-- Oudermenu (alleen na 2 seconden vasthouden) -->
+        <div class="parent-modal-backdrop" id="parent-modal" aria-hidden="true">
+          <div class="parent-modal" role="dialog" aria-modal="true" aria-labelledby="parent-modal-title">
+            <div class="parent-modal-head">
+              <h2 class="parent-modal-title" id="parent-modal-title">Oudermenu</h2>
+              <button type="button" id="modal-close" class="modal-close-btn" aria-label="Sluiten">
+                Sluit
+              </button>
+            </div>
+
+            <!-- 1. Spelonderdeel -->
+            <div class="parent-section">
+              <div class="parent-section-label">
+                <span>Activiteit</span>
+              </div>
+              <div class="choice-grid choice-grid-2" id="mode-pills">
+                <button type="button" class="choice-btn active" data-mode="kiekeboe">
+                  Zoekboek &amp; Kiekeboe
+                </button>
+                <button type="button" class="choice-btn" data-mode="verzorgen">
+                  Aaien &amp; Voeren
+                </button>
+                <button type="button" class="choice-btn" data-mode="dieren">
+                  Dierengeluiden
+                </button>
+                <button type="button" class="choice-btn" data-mode="kleuren">
+                  Kleuren &amp; Muziek
+                </button>
+              </div>
+            </div>
+
+            <!-- 2. Alle 8 Zoekplaten uit het boek -->
+            <div class="parent-section">
+              <div class="parent-section-label">
+                <span>Zoekplaat kiezen (8 thema's)</span>
+              </div>
+              <div class="choice-grid choice-grid-2" id="world-pills">
+                <button type="button" class="choice-btn active" data-world="woonkamer">Woonkamer</button>
+                <button type="button" class="choice-btn" data-world="keuken">Keuken</button>
+                <button type="button" class="choice-btn" data-world="tuin">Tuin</button>
+                <button type="button" class="choice-btn" data-world="washok">Washok</button>
+                <button type="button" class="choice-btn" data-world="boerderij">Boerderij</button>
+                <button type="button" class="choice-btn" data-world="bos">Bos</button>
+                <button type="button" class="choice-btn" data-world="strand">Strand</button>
+                <button type="button" class="choice-btn" data-world="sneeuw">Sneeuw</button>
+              </div>
+              <div class="parent-setting">
+                <div class="setting-text">
+                  <strong>Automatisch bladeren</strong>
+                  <span>Na 3 keer vinden naar de volgende plaat</span>
+                </div>
+                <button
+                  type="button"
+                  id="toggle-auto-world"
+                  class="toggle-switch"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Automatisch bladeren"
+                ></button>
+              </div>
+            </div>
+
+            <!-- 3. Slaap-slot timer -->
+            <div class="parent-section">
+              <div class="parent-section-label">
+                <span>Slaap-slot (speeltijd)</span>
+                <span class="timer-readout" id="timer-readout">Uit</span>
+              </div>
+              <div class="choice-grid choice-grid-5" id="timer-pills">
+                <button type="button" class="choice-btn active" data-minutes="0">Uit</button>
+                <button type="button" class="choice-btn" data-minutes="3">3 min</button>
+                <button type="button" class="choice-btn" data-minutes="5">5 min</button>
+                <button type="button" class="choice-btn" data-minutes="10">10 min</button>
+                <button type="button" class="choice-btn" data-minutes="15">15 min</button>
+              </div>
+              <button type="button" id="sleep-now-btn" class="sleep-now-btn">
+                Nu rekken, gedag zwaaien en slapen
+              </button>
+            </div>
+
+            <!-- 4. Geluid en stem -->
+            <div class="parent-section">
+              <div class="parent-setting">
+                <div class="setting-text">
+                  <strong>Geluidjes</strong>
+                  <span>Miauw, spinnen, dieren en slaapliedje</span>
+                </div>
+                <button
+                  type="button"
+                  id="toggle-sfx"
+                  class="toggle-switch"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Geluidjes aan of uit"
+                ></button>
+              </div>
+
+              <div class="parent-setting">
+                <div class="setting-text">
+                  <strong>Nederlandse woordjes</strong>
+                  <span>Rustig voorgelezen bij elk voorwerp</span>
+                </div>
+                <button
+                  type="button"
+                  id="toggle-voice"
+                  class="toggle-switch"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Nederlandse woordjes aan of uit"
+                ></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
