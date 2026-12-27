@@ -1,8 +1,24 @@
 /**
  * audio.js
  * Rustige Web Audio API geluidjes en Nederlandse uitspraak voor dreumesen (1,5 jaar).
+ * De stem en de achtergrondmuziek zijn vooraf opgenomen (mappen stem/ en muziek/) en worden vooraf ingeladen.
  * Bevat dierengeluiden, voorwerpgeluidjes uit het zoekboek, kattenreacties en een slaapliedje.
  */
+
+const MEOWS = ['./geluid/miauw-1.mp3', './geluid/miauw-2.mp3'];
+const SOFT_MEOW = './geluid/miauw-zacht.mp3';
+const PURR = './geluid/spinnen.mp3';
+const MUSIC_URL = './muziek/poes-waggelt.mp3';
+// Het bestand bevat na de lus van 40 s nog een stukje van het begin, zodat herhalen naadloos klinkt
+const MUSIC_LOOP = { start: 0.5, end: 40.5 };
+const MUSIC_VOLUME = 0.22;
+const MUSIC_VOLUME_DURING_SPEECH = 0.07;
+
+/** Bestandsnaam van een opgenomen zin: 'Hopla, blij!' -> './stem/hopla-blij.mp3' */
+export function voiceClipUrl(text) {
+  const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `./stem/${slug}.mp3`;
+}
 
 export class ToddlerAudio {
   constructor() {
@@ -11,7 +27,49 @@ export class ToddlerAudio {
     this.voiceEnabled = true;
     this.dutchVoice = null;
     this.lastSpeakAt = 0;
+    this.clipFiles = new Map(); // url -> Promise<ArrayBuffer | null>
+    this.clipBuffers = new Map(); // url -> Promise<AudioBuffer | null>
+    this.speechToken = 0;
+    this.speechSources = [];
+    this.musicEnabled = true;
+    this.musicWanted = false;
+    this.musicSource = null;
+    this.musicGain = null;
     this._initVoices();
+  }
+
+  /** Haalt alle opgenomen zinnen en poezengeluiden alvast op, zodat ze direct klinken. */
+  preloadVoice(texts) {
+    [...new Set(texts)].forEach((text) => this._fetchClip(voiceClipUrl(text)));
+    [...MEOWS, SOFT_MEOW, PURR].forEach((url) => this._fetchClip(url));
+  }
+
+  _fetchClip(url) {
+    if (!this.clipFiles.has(url)) {
+      const file = fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .catch(() => null)
+        .then((data) => {
+          if (!data) this.clipFiles.delete(url); // later opnieuw proberen
+          return data;
+        });
+      this.clipFiles.set(url, file);
+    }
+    return this.clipFiles.get(url);
+  }
+
+  _loadBuffer(url) {
+    if (!this.clipBuffers.has(url)) {
+      const buffer = this._fetchClip(url)
+        .then((data) => (data ? this.ctx.decodeAudioData(data.slice(0)) : null))
+        .catch(() => null)
+        .then((decoded) => {
+          if (!decoded) this.clipBuffers.delete(url);
+          return decoded;
+        });
+      this.clipBuffers.set(url, buffer);
+    }
+    return this.clipBuffers.get(url);
   }
 
   _initVoices() {
@@ -31,21 +89,68 @@ export class ToddlerAudio {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     if (!this.ctx) {
+      // Op iPhone: ook geluid als het toestel op stil staat
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
   }
 
-  speak(text, { force = false, soft = false } = {}) {
-    if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+  /** Spreekt één zin of een rijtje zinnen achter elkaar uit met de opgenomen stem. */
+  async speak(text, { force = false, soft = false } = {}) {
+    if (!this.voiceEnabled) return;
     const now = Date.now();
     if (!force && now - this.lastSpeakAt < 380) return;
     this.lastSpeakAt = now;
 
+    const parts = Array.isArray(text) ? text : [text];
+    this.stopSpeaking();
+    const token = this.speechToken;
+    this.unlock();
+    if (!this.ctx) {
+      this._speakWithDevice(parts.join('. '), soft);
+      return;
+    }
+
+    const buffers = await Promise.all(parts.map((part) => this._loadBuffer(voiceClipUrl(part))));
+    if (token !== this.speechToken || !this.voiceEnabled) return;
+    if (buffers.some((buffer) => !buffer)) {
+      this._speakWithDevice(parts.join('. '), soft);
+      return;
+    }
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = soft ? 0.7 : 1;
+    gain.connect(this.ctx.destination);
+    let startAt = this.ctx.currentTime + 0.02;
+    this.speechSources = buffers.map((buffer) => {
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      source.start(startAt);
+      startAt += buffer.duration + 0.18;
+      return source;
+    });
+    this._setMusicVolume(MUSIC_VOLUME_DURING_SPEECH, 0.12);
+    this.speechSources[this.speechSources.length - 1].onended = () => {
+      if (token === this.speechToken) this._setMusicVolume(MUSIC_VOLUME, 0.5);
+    };
+  }
+
+  stopSpeaking() {
+    this.speechToken += 1;
+    this.speechSources.forEach((source) => source.stop());
+    this.speechSources = [];
+    this._setMusicVolume(MUSIC_VOLUME, 0.5);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  /** Reserve: de stem van het toestel, alleen als een opname niet geladen kon worden. */
+  _speakWithDevice(text, soft) {
+    if (!('speechSynthesis' in window)) return;
     try {
-      window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'nl-NL';
       if (this.dutchVoice) utter.voice = this.dutchVoice;
@@ -56,6 +161,53 @@ export class ToddlerAudio {
     } catch {
       // Negeer fouten wanneer spraaksynthese niet beschikbaar is
     }
+  }
+
+  /** Zachte achtergrondmuziek die rond blijft spelen. */
+  async startMusic() {
+    this.musicWanted = true;
+    if (!this.musicEnabled || this.musicSource) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const buffer = await this._loadBuffer(MUSIC_URL);
+    if (!buffer || !this.musicWanted || !this.musicEnabled || this.musicSource) return;
+
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0;
+    this.musicGain.connect(this.ctx.destination);
+    this.musicSource = this.ctx.createBufferSource();
+    this.musicSource.buffer = buffer;
+    this.musicSource.loop = true;
+    this.musicSource.loopStart = MUSIC_LOOP.start;
+    this.musicSource.loopEnd = MUSIC_LOOP.end;
+    this.musicSource.connect(this.musicGain);
+    this.musicSource.start();
+    this._setMusicVolume(MUSIC_VOLUME, 1.2);
+  }
+
+  stopMusic() {
+    this.musicWanted = false;
+    this._haltMusic();
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = enabled;
+    if (!enabled) this._haltMusic();
+    else if (this.musicWanted) this.startMusic();
+  }
+
+  _haltMusic() {
+    if (!this.musicSource) return;
+    this._setMusicVolume(0, 0.4);
+    this.musicSource.stop(this.ctx.currentTime + 1.6);
+    this.musicSource = null;
+    this.musicGain = null;
+  }
+
+  _setMusicVolume(volume, seconds) {
+    if (!this.musicGain) return;
+    this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.musicGain.gain.setTargetAtTime(volume, this.ctx.currentTime, seconds / 3);
   }
 
   _ensureCtx() {
@@ -130,76 +282,31 @@ export class ToddlerAudio {
     }
   }
 
-  playMeow(quiet = false) {
-    const ctx = this._ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    osc.type = 'triangle';
-    if (quiet) {
-      osc.frequency.setValueAtTime(590, now);
-      osc.frequency.exponentialRampToValueAtTime(810, now + 0.11);
-      osc.frequency.exponentialRampToValueAtTime(530, now + 0.3);
-    } else {
-      osc.frequency.setValueAtTime(490, now);
-      osc.frequency.exponentialRampToValueAtTime(760, now + 0.14);
-      osc.frequency.exponentialRampToValueAtTime(410, now + 0.48);
-    }
-
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1060, now);
-    filter.Q.setValueAtTime(2.0, now);
-
-    const peak = quiet ? 0.12 : 0.25;
-    const dur = quiet ? 0.32 : 0.5;
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+  async _playClip(url, volume) {
+    if (!this._ensureCtx()) return null;
+    const buffer = await this._loadBuffer(url);
+    if (!buffer || !this.sfxEnabled) return null;
+    const source = this.ctx.createBufferSource();
+    const gain = this.ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(this.ctx.destination);
+    source.start();
+    return source;
   }
 
-  playPurr(gentle = false) {
-    const ctx = this._ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
+  playMeow(quiet = false) {
+    if (quiet) this._playClip(SOFT_MEOW, 0.7);
+    else this._playClip(MEOWS[Math.floor(Math.random() * MEOWS.length)], 0.6);
+  }
 
-    const osc = ctx.createOscillator();
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    const gain = ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(86, now);
-
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(23, now);
-    lfoGain.gain.setValueAtTime(gentle ? 0.045 : 0.085, now);
-
-    const peak = gentle ? 0.075 : 0.135;
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.1);
-    gain.gain.linearRampToValueAtTime(peak * 0.85, now + 0.52);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
-
-    lfo.connect(lfoGain);
-    lfoGain.connect(gain.gain);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    lfo.start(now);
-    osc.stop(now + 0.8);
-    lfo.stop(now + 0.8);
+  /** Spinnen; een nieuw spinnetje vervangt het vorige, zodat ze niet over elkaar heen klinken. */
+  async playPurr(gentle = false) {
+    const source = await this._playClip(PURR, gentle ? 0.45 : 0.8);
+    if (!source) return;
+    if (this.purrSource) this.purrSource.stop();
+    this.purrSource = source;
   }
 
   playYawn() {
