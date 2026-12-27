@@ -15,9 +15,9 @@ Interactief, rustig Nederlands prentenboek- en kiekeboespel in staande telefoonw
   6. Kattenrug rekken en groot gapen wanneer het bedtijd wordt
   7. Rechtop gedag zwaaien (*"Dag dag!"*) en opgerold in het rieten mandje gaan slapen
 - **4 niveaus** (oudermenu, standaard niveau 1): hele grote poes, halve poes, alleen het kopje, en klein kopje of staartpunt.
-- **Opgenomen stem en muziek** in de mappen `stem/` en `muziek/` (stem: ElevenLabs, "Annie"; muziek: eigen melodie). Elke zin in `SPOKEN_LINES` (app.js) hoort een opname te hebben; ontbreekt die, dan spreekt het toestel zelf.
+- **Opgenomen stem en muziek** in de mappen `stem/` en `muziek/` (stem: ElevenLabs v4, "Annie"; muziek: eigen melodie). Elke zin in `SPOKEN_LINES` (app.js) hoort een opname te hebben; ontbreekt die, dan spreekt het toestel zelf.
 - **Opduiken en wegduiken**: tijdens het zoeken komt de poes steeds even tevoorschijn; op een hoger niveau korter. Tikken op de verstopplek telt altijd, ook als hij weg is.
-- **Poezengeluiden** (miauwen en spinnen) in de map `geluid/`, zelf gemaakt. De stemopnames zijn 1,15 keer versneld (toonhoogte gelijk); doe dat ook bij nieuwe opnames.
+- **Poezengeluiden** (miauwen en spinnen) in de map `geluid/`, zelf gemaakt. De stemopnames zijn 1,15 keer versneld (toonhoogte gelijk); doe dat ook bij nieuwe opnames en hoog `VOICE_VERSION` in audio.js op.
 - **Onthoudt instellingen** op het toestel: niveau, laatst gekozen speeltijd en de geluidsknoppen. De speeltijd start opnieuw bij het openen van het boek.
 - **Ouder-slot (2 seconden vasthouden)**: Geen afleidende navigatiebalk voor het kind. Alleen via het slotje rechtsboven kies je een andere activiteit (*Aaien & Voeren*, *Dierengeluiden*, *Kleuren & Muziek*), een specifieke zoekplaat of het instelbare slaap-slot (*Uit / 3 / 5 / 10 / 15 min* of *Nu slapen*).
 

@@ -14,10 +14,12 @@ const MUSIC_LOOP = { start: 0.5, end: 40.5 };
 const MUSIC_VOLUME = 0.22;
 const MUSIC_VOLUME_DURING_SPEECH = 0.07;
 
-/** Bestandsnaam van een opgenomen zin: 'Hopla, blij!' -> './stem/hopla-blij.mp3' */
+const VOICE_VERSION = 4; // ophogen bij nieuwe opnames, anders blijven oude in de browser hangen
+
+/** Adres van een opgenomen zin: 'Hopla, blij!' -> './stem/hopla-blij.mp3?v=4' */
 export function voiceClipUrl(text) {
   const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  return `./stem/${slug}.mp3`;
+  return `./stem/${slug}.mp3?v=${VOICE_VERSION}`;
 }
 
 export class ToddlerAudio {
