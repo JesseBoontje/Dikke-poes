@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "dikke-poes",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "." },
+  "observability": { "enabled": true },
+  // Nodig voor de proefversie die Cloudflare bij elke pull request maakt
+  "previews": {}
+}
