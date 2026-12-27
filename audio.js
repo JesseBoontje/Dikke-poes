@@ -1,8 +1,19 @@
 /**
  * audio.js
  * Rustige Web Audio API geluidjes en Nederlandse uitspraak voor dreumesen (1,5 jaar).
+ * De stem en de achtergrondmuziek zijn vooraf opgenomen (mappen stem/ en muziek/) en worden vooraf ingeladen.
  * Bevat dierengeluiden, voorwerpgeluidjes uit het zoekboek, kattenreacties en een slaapliedje.
  */
+
+const MUSIC_URL = './muziek/poes-waggelt.mp3';
+const MUSIC_VOLUME = 0.16;
+const MUSIC_VOLUME_DURING_SPEECH = 0.05;
+
+/** Bestandsnaam van een opgenomen zin: 'Hopla, blij!' -> './stem/hopla-blij.mp3' */
+export function voiceClipUrl(text) {
+  const slug = text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  return `./stem/${slug}.mp3`;
+}
 
 export class ToddlerAudio {
   constructor() {
@@ -11,7 +22,48 @@ export class ToddlerAudio {
     this.voiceEnabled = true;
     this.dutchVoice = null;
     this.lastSpeakAt = 0;
+    this.clipFiles = new Map(); // url -> Promise<ArrayBuffer | null>
+    this.clipBuffers = new Map(); // url -> Promise<AudioBuffer | null>
+    this.speechToken = 0;
+    this.speechSources = [];
+    this.musicEnabled = true;
+    this.musicWanted = false;
+    this.musicSource = null;
+    this.musicGain = null;
     this._initVoices();
+  }
+
+  /** Haalt alle opgenomen zinnen alvast op, zodat de stem direct klinkt. */
+  preloadVoice(texts) {
+    [...new Set(texts)].forEach((text) => this._fetchClip(voiceClipUrl(text)));
+  }
+
+  _fetchClip(url) {
+    if (!this.clipFiles.has(url)) {
+      const file = fetch(url)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .catch(() => null)
+        .then((data) => {
+          if (!data) this.clipFiles.delete(url); // later opnieuw proberen
+          return data;
+        });
+      this.clipFiles.set(url, file);
+    }
+    return this.clipFiles.get(url);
+  }
+
+  _loadBuffer(url) {
+    if (!this.clipBuffers.has(url)) {
+      const buffer = this._fetchClip(url)
+        .then((data) => (data ? this.ctx.decodeAudioData(data.slice(0)) : null))
+        .catch(() => null)
+        .then((decoded) => {
+          if (!decoded) this.clipBuffers.delete(url);
+          return decoded;
+        });
+      this.clipBuffers.set(url, buffer);
+    }
+    return this.clipBuffers.get(url);
   }
 
   _initVoices() {
@@ -31,21 +83,68 @@ export class ToddlerAudio {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     if (!this.ctx) {
+      // Op iPhone: ook geluid als het toestel op stil staat
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
     }
   }
 
-  speak(text, { force = false, soft = false } = {}) {
-    if (!this.voiceEnabled || !('speechSynthesis' in window)) return;
+  /** Spreekt één zin of een rijtje zinnen achter elkaar uit met de opgenomen stem. */
+  async speak(text, { force = false, soft = false } = {}) {
+    if (!this.voiceEnabled) return;
     const now = Date.now();
     if (!force && now - this.lastSpeakAt < 380) return;
     this.lastSpeakAt = now;
 
+    const parts = Array.isArray(text) ? text : [text];
+    this.stopSpeaking();
+    const token = this.speechToken;
+    this.unlock();
+    if (!this.ctx) {
+      this._speakWithDevice(parts.join('. '), soft);
+      return;
+    }
+
+    const buffers = await Promise.all(parts.map((part) => this._loadBuffer(voiceClipUrl(part))));
+    if (token !== this.speechToken || !this.voiceEnabled) return;
+    if (buffers.some((buffer) => !buffer)) {
+      this._speakWithDevice(parts.join('. '), soft);
+      return;
+    }
+
+    const gain = this.ctx.createGain();
+    gain.gain.value = soft ? 0.7 : 1;
+    gain.connect(this.ctx.destination);
+    let startAt = this.ctx.currentTime + 0.02;
+    this.speechSources = buffers.map((buffer) => {
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      source.start(startAt);
+      startAt += buffer.duration + 0.18;
+      return source;
+    });
+    this._setMusicVolume(MUSIC_VOLUME_DURING_SPEECH, 0.12);
+    this.speechSources[this.speechSources.length - 1].onended = () => {
+      if (token === this.speechToken) this._setMusicVolume(MUSIC_VOLUME, 0.5);
+    };
+  }
+
+  stopSpeaking() {
+    this.speechToken += 1;
+    this.speechSources.forEach((source) => source.stop());
+    this.speechSources = [];
+    this._setMusicVolume(MUSIC_VOLUME, 0.5);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  /** Reserve: de stem van het toestel, alleen als een opname niet geladen kon worden. */
+  _speakWithDevice(text, soft) {
+    if (!('speechSynthesis' in window)) return;
     try {
-      window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'nl-NL';
       if (this.dutchVoice) utter.voice = this.dutchVoice;
@@ -56,6 +155,51 @@ export class ToddlerAudio {
     } catch {
       // Negeer fouten wanneer spraaksynthese niet beschikbaar is
     }
+  }
+
+  /** Zachte achtergrondmuziek die rond blijft spelen. */
+  async startMusic() {
+    this.musicWanted = true;
+    if (!this.musicEnabled || this.musicSource) return;
+    this.unlock();
+    if (!this.ctx) return;
+    const buffer = await this._loadBuffer(MUSIC_URL);
+    if (!buffer || !this.musicWanted || !this.musicEnabled || this.musicSource) return;
+
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0;
+    this.musicGain.connect(this.ctx.destination);
+    this.musicSource = this.ctx.createBufferSource();
+    this.musicSource.buffer = buffer;
+    this.musicSource.loop = true;
+    this.musicSource.connect(this.musicGain);
+    this.musicSource.start();
+    this._setMusicVolume(MUSIC_VOLUME, 1.2);
+  }
+
+  stopMusic() {
+    this.musicWanted = false;
+    this._haltMusic();
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = enabled;
+    if (!enabled) this._haltMusic();
+    else if (this.musicWanted) this.startMusic();
+  }
+
+  _haltMusic() {
+    if (!this.musicSource) return;
+    this._setMusicVolume(0, 0.4);
+    this.musicSource.stop(this.ctx.currentTime + 1.6);
+    this.musicSource = null;
+    this.musicGain = null;
+  }
+
+  _setMusicVolume(volume, seconds) {
+    if (!this.musicGain) return;
+    this.musicGain.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.musicGain.gain.setTargetAtTime(volume, this.ctx.currentTime, seconds / 3);
   }
 
   _ensureCtx() {

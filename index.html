@@ -154,6 +154,27 @@
               </button>
             </div>
 
+            <!-- Niveau van het zoekspel -->
+            <div class="parent-section">
+              <div class="parent-section-label">
+                <span>Hoe moeilijk?</span>
+              </div>
+              <div class="choice-grid choice-grid-2" id="level-pills">
+                <button type="button" class="choice-btn level-btn active" data-level="1">
+                  Niveau 1<small>Hele grote poes</small>
+                </button>
+                <button type="button" class="choice-btn level-btn" data-level="2">
+                  Niveau 2<small>Halve poes</small>
+                </button>
+                <button type="button" class="choice-btn level-btn" data-level="3">
+                  Niveau 3<small>Alleen zijn kopje</small>
+                </button>
+                <button type="button" class="choice-btn level-btn" data-level="4">
+                  Niveau 4<small>Klein kopje of staart</small>
+                </button>
+              </div>
+            </div>
+
             <!-- 1. Spelonderdeel -->
             <div class="parent-section">
               <div class="parent-section-label">
@@ -243,6 +264,21 @@
 
               <div class="parent-setting">
                 <div class="setting-text">
+                  <strong>Muziek</strong>
+                  <span>Zacht op de achtergrond tijdens het spelen</span>
+                </div>
+                <button
+                  type="button"
+                  id="toggle-music"
+                  class="toggle-switch"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label="Muziek aan of uit"
+                ></button>
+              </div>
+
+              <div class="parent-setting">
+                <div class="setting-text">
                   <strong>Nederlandse woordjes</strong>
                   <span>Rustig voorgelezen bij elk voorwerp</span>
                 </div>
@@ -255,6 +291,16 @@
                   aria-label="Nederlandse woordjes aan of uit"
                 ></button>
               </div>
+
+              <a
+                class="choice-btn spotify-link"
+                href="https://open.spotify.com/album/4J5PKuuQ7wbwvSMdE75Lz9"
+                target="_blank"
+                rel="noopener"
+              >
+                Liedjes van Dikkie Dik openen in Spotify
+              </a>
+              <p class="parent-credit">Stem en muziek gemaakt met ElevenLabs (elevenlabs.io)</p>
             </div>
           </div>
         </div>

@@ -19,9 +19,37 @@ import {
 
 const audio = new ToddlerAudio();
 
+/**
+ * Hoe goed de poes te zien is. 'scale' en 'visible' (deel dat boven de verstopplek uitsteekt)
+ * gelden voor niveau 1 t/m 3; niveau 4 gebruikt de kleine gluurplekjes uit worlds.js.
+ */
+const LEVELS = {
+  1: { pose: 'sit', top: 31, height: 154, scale: 1.1, visible: 0.8, tapMargin: 34, hintMs: 3500 },
+  2: { pose: 'sit', top: 31, height: 154, scale: 0.86, visible: 0.56, tapMargin: 18, hintMs: 4500 },
+  3: { pose: 'peek-head', top: 83, height: 83, scale: 0.78, visible: 0.8, tapMargin: 8, hintMs: 5400 },
+  4: { hintMs: 6200 },
+};
+const TITLE_BOTTOM = 84; // onderkant van de titel in de plaat
+
+const SETTINGS_KEY = 'dikke-poes-instellingen';
+
+function loadSettings() {
+  try {
+    return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
+const saved = loadSettings();
+audio.sfxEnabled = saved.sfx !== false;
+audio.voiceEnabled = saved.voice !== false;
+audio.musicEnabled = saved.music !== false;
+
 const STATE = {
   started: false,
   mode: 'kiekeboe', // 'kiekeboe' | 'verzorgen' | 'dieren' | 'kleuren'
+  level: LEVELS[saved.level] ? saved.level : 1,
   worldIndex: 0,
   autoAdvanceWorld: true,
   findsOnCurrentPage: 0,
@@ -34,13 +62,30 @@ const STATE = {
   nextRoundTimer: null,
   calloutTimer: null,
   // Slaap-slot
-  sleepLimitMinutes: 0,
+  sleepLimitMinutes: [3, 5, 10, 15].includes(saved.minutes) ? saved.minutes : 0,
   sleepEndTime: 0,
   sleepTickInterval: null,
   twilightTriggered: false,
   sleepingLocked: false,
   bedtimeTimers: [],
 };
+
+function saveSettings() {
+  try {
+    localStorage.setItem(
+      SETTINGS_KEY,
+      JSON.stringify({
+        level: STATE.level,
+        minutes: STATE.sleepLimitMinutes,
+        sfx: audio.sfxEnabled,
+        voice: audio.voiceEnabled,
+        music: audio.musicEnabled,
+      })
+    );
+  } catch {
+    // Zonder opslag (privémodus) werkt het spel gewoon door
+  }
+}
 
 // DOM-referenties
 const appFrame = document.getElementById('app-frame');
@@ -64,6 +109,7 @@ const bedtimeSub = document.getElementById('bedtime-sub');
 const timerReadout = document.getElementById('timer-readout');
 const toggleAutoWorld = document.getElementById('toggle-auto-world');
 const toggleSfx = document.getElementById('toggle-sfx');
+const toggleMusic = document.getElementById('toggle-music');
 const toggleVoice = document.getElementById('toggle-voice');
 const sleepNowBtn = document.getElementById('sleep-now-btn');
 
@@ -172,14 +218,58 @@ function bindInteractiveKey(el, handler) {
    3. Hoofdspel: Zoekboek & Kiekeboe (Alle 8 Platen + 4 Woordjes per Plaat)
    ========================================================================== */
 
-function pickNextHidingSpot(spotCount) {
-  if (spotCount <= 1) return 0;
-  let idx = Math.floor(Math.random() * spotCount);
-  if (idx === STATE.lastSpotIndex) {
-    idx = (idx + 1 + Math.floor(Math.random() * (spotCount - 1))) % spotCount;
+/** Kiest een verstopplek waar de (grote) poes past, liefst een andere dan de vorige keer. */
+function pickNextHidingSpot(spotTops) {
+  const level = LEVELS[STATE.level];
+  const catAbove = level.scale ? level.height * level.scale * level.visible : 0;
+  const all = spotTops.map((_, idx) => idx);
+  const fitting = all.filter((idx) => spotTops[idx] - catAbove >= TITLE_BOTTOM);
+  const roomy = fitting.length ? fitting : all;
+  const fresh = roomy.filter((idx) => idx !== STATE.lastSpotIndex);
+  const options = fresh.length ? fresh : roomy;
+  STATE.lastSpotIndex = options[Math.floor(Math.random() * options.length)];
+  return STATE.lastSpotIndex;
+}
+
+/** Zet de poes achter zijn verstopplek, zo groot als bij het gekozen niveau hoort. */
+function placeHiddenCat(world) {
+  const nodes = [...stage.querySelectorAll('.spot-node')];
+  const boxes = nodes.map((node) => node.querySelector('.spot-visual').getBBox());
+  STATE.hidingSpotIndex = pickNextHidingSpot(world.spots.map((spot, i) => spot.y + boxes[i].y));
+
+  const level = LEVELS[STATE.level];
+  const spot = world.spots[STATE.hidingSpotIndex];
+  const node = nodes[STATE.hidingSpotIndex];
+  const box = boxes[STATE.hidingSpotIndex];
+  let pose = spot.peek.type;
+  let transform = `translate(${spot.peek.dx}, ${spot.peek.dy}) rotate(${spot.peek.rotate || 0}) scale(${spot.peek.scale || 0.45}) translate(-110, -148)`;
+
+  if (level.scale) {
+    pose = level.pose;
+    const catHeight = level.height * level.scale;
+    const halfWidth = 70 * level.scale;
+    // Midden boven de verstopplek, maar altijd helemaal binnen de plaat (rechts steekt de staart uit)
+    const wantedX = spot.x + box.x + box.width / 2;
+    const x = Math.max(halfWidth + 8, Math.min(392 - 84 * level.scale, wantedX)) - spot.x;
+    const catTop = box.y - catHeight * level.visible;
+    transform = `translate(${x}, ${catTop}) scale(${level.scale}) translate(-110, ${-level.top})`;
+
+    // Ruim tikvlak voor kleine vingertjes: de hele poes plus een rand
+    const m = level.tapMargin;
+    const hit = node.querySelector('rect');
+    hit.setAttribute('x', x - halfWidth - m);
+    hit.setAttribute('y', catTop - m);
+    hit.setAttribute('width', (halfWidth + m) * 2);
+    hit.setAttribute('height', box.y + box.height - catTop + m * 2);
+    node.parentNode.appendChild(node); // vóór de andere spullen
+    node.parentNode.appendChild(stage.querySelector('#active-cat-layer'));
   }
-  STATE.lastSpotIndex = idx;
-  return idx;
+
+  node.querySelector('.cat-peek-slot').innerHTML = `
+    <g class="cat-peek-holder" transform="${transform}">
+      ${renderCatGroup(pose, { prefix: 'scene-cat' })}
+    </g>
+  `;
 }
 
 function scheduleIdleHint() {
@@ -196,7 +286,7 @@ function scheduleIdleHint() {
       audio.playMeow(true);
     }
     scheduleIdleHint();
-  }, 6200);
+  }, LEVELS[STATE.level].hintMs);
 }
 
 function renderZoekrandItems(items, onSelect, cols = 4) {
@@ -229,7 +319,6 @@ function renderKiekeboeWorld({ announce = false } = {}) {
   STATE.catFound = false;
 
   const world = ZOEKBOEK_WORLDS[STATE.worldIndex];
-  STATE.hidingSpotIndex = pickNextHidingSpot(world.spots.length);
 
   screenTitle.textContent = `Dikke Poes Zoekboek: ${world.title}`;
   syncParentPills();
@@ -257,17 +346,6 @@ function renderKiekeboeWorld({ announce = false } = {}) {
 
   const spotsSvg = world.spots
     .map((spot, idx) => {
-      const isHidingHere = idx === STATE.hidingSpotIndex;
-      const peekCfg = spot.peek;
-      const peekTransform = `translate(${peekCfg.dx}, ${peekCfg.dy}) rotate(${peekCfg.rotate || 0}) scale(${peekCfg.scale || 0.45}) translate(-110, -148)`;
-      const peekMarkup = isHidingHere
-        ? `
-          <g class="cat-peek-holder" transform="${peekTransform}">
-            ${renderCatGroup(peekCfg.type, { prefix: 'scene-cat' })}
-          </g>
-        `
-        : '';
-
       return `
         <g
           class="spot-node"
@@ -278,7 +356,7 @@ function renderKiekeboeWorld({ announce = false } = {}) {
           aria-label="Zoek bij ${spot.label}"
         >
           <rect x="-54" y="-56" width="108" height="110" rx="16" fill="transparent" />
-          ${peekMarkup}
+          <g class="cat-peek-slot"></g>
           <g class="surprise-slot"></g>
           <g class="spot-visual">
             ${renderSpotArt(spot.id)}
@@ -303,6 +381,8 @@ function renderKiekeboeWorld({ announce = false } = {}) {
       <g id="active-cat-layer"></g>
     </svg>
   `;
+
+  placeHiddenCat(world);
 
   // Koppel de 4 tikbare woordjes in de plaat én in de blauwe zoekrand onderaan
   const triggerWordItem = (wordObj) => {
@@ -344,7 +424,9 @@ function renderKiekeboeWorld({ announce = false } = {}) {
 
   if (announce && STATE.started) {
     audio.playRustle();
-    audio.speak(`${world.title}. Waar is de poes?`, { force: true });
+    audio.speak([world.title, STATE.level === 1 ? 'Tik maar op de poes!' : 'Waar is de poes?'], {
+      force: true,
+    });
   }
 
   scheduleIdleHint();
@@ -853,6 +935,7 @@ function triggerBedtime() {
   closeParentModal();
 
   STATE.sleepingLocked = true;
+  audio.stopMusic();
   twilightOverlay.classList.remove('active');
   bedtimeOverlay.classList.add('active');
   bedtimeOverlay.setAttribute('aria-hidden', 'false');
@@ -906,7 +989,8 @@ function wakeFromBedtime() {
   STATE.sleepingLocked = false;
   bedtimeOverlay.classList.remove('active');
   bedtimeOverlay.setAttribute('aria-hidden', 'true');
-  setSleepTimerMinutes(0);
+  audio.startMusic();
+  setSleepTimerMinutes(STATE.sleepLimitMinutes);
   renderActiveMode({ announce: true });
 }
 
@@ -970,12 +1054,17 @@ function syncParentPills() {
     btn.classList.toggle('active', currentWorld && btn.dataset.world === currentWorld.id);
   });
 
+  document.querySelectorAll('#level-pills .choice-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.level) === STATE.level);
+  });
+
   document.querySelectorAll('#timer-pills .choice-btn').forEach((btn) => {
     btn.classList.toggle('active', Number(btn.dataset.minutes) === STATE.sleepLimitMinutes);
   });
 
   toggleAutoWorld.setAttribute('aria-checked', String(STATE.autoAdvanceWorld));
   toggleSfx.setAttribute('aria-checked', String(audio.sfxEnabled));
+  toggleMusic.setAttribute('aria-checked', String(audio.musicEnabled));
   toggleVoice.setAttribute('aria-checked', String(audio.voiceEnabled));
 }
 
@@ -1021,6 +1110,22 @@ function initControls() {
     });
   });
 
+  // Niveau kiezen (1 = makkelijk, 4 = moeilijk)
+  document.querySelectorAll('#level-pills .choice-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      STATE.level = Number(btn.dataset.level);
+      STATE.mode = 'kiekeboe';
+      STATE.findsOnCurrentPage = 0;
+      saveSettings();
+      if (STATE.sleepingLocked) {
+        wakeFromBedtime();
+      } else {
+        renderActiveMode({ announce: true });
+      }
+      closeParentModal();
+    });
+  });
+
   // Zoekplaat kiezen (alle 8 thema's uit het boek)
   document.querySelectorAll('#world-pills .choice-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1054,9 +1159,11 @@ function initControls() {
         STATE.sleepingLocked = false;
         bedtimeOverlay.classList.remove('active');
         bedtimeOverlay.setAttribute('aria-hidden', 'true');
+        audio.startMusic();
         renderActiveMode({ announce: false });
       }
       setSleepTimerMinutes(mins);
+      saveSettings();
     });
   });
 
@@ -1068,13 +1175,29 @@ function initControls() {
   toggleSfx.addEventListener('click', () => {
     audio.sfxEnabled = !audio.sfxEnabled;
     if (audio.sfxEnabled) audio.playPop(60);
+    saveSettings();
+    syncParentPills();
+  });
+
+  toggleMusic.addEventListener('click', () => {
+    audio.setMusicEnabled(!audio.musicEnabled);
+    saveSettings();
     syncParentPills();
   });
 
   toggleVoice.addEventListener('click', () => {
     audio.voiceEnabled = !audio.voiceEnabled;
     if (audio.voiceEnabled) audio.speak('Nederlandse stem aan', { force: true });
+    else audio.stopSpeaking();
+    saveSettings();
     syncParentPills();
+  });
+
+  // Geen geluid als de app op de achtergrond staat of de telefoon op slot gaat
+  document.addEventListener('visibilitychange', () => {
+    if (!audio.ctx) return;
+    if (document.hidden) audio.ctx.suspend();
+    else audio.ctx.resume();
   });
 
   // Pupillen volgen het vingertje over het hele boek
@@ -1088,7 +1211,11 @@ function initControls() {
     splashOverlay.classList.add('hidden');
     audio.playPeekaboo();
     const world = ZOEKBOEK_WORLDS[STATE.worldIndex];
-    audio.speak(`${world.title}. Kiekeboe, waar is de poes?`, { force: true });
+    audio.speak([world.title, STATE.level === 1 ? 'Tik maar op de poes!' : 'Kiekeboe, waar is de poes?'], {
+      force: true,
+    });
+    audio.startMusic();
+    setSleepTimerMinutes(STATE.sleepLimitMinutes);
     scheduleIdleHint();
   });
 }
@@ -1097,6 +1224,41 @@ function initControls() {
    Opstarten
    ========================================================================== */
 
+/** Alle zinnen die de app kan zeggen; elke zin heeft een opname in de map stem/. */
+export const SPOKEN_LINES = [
+  ...ZOEKBOEK_WORLDS.flatMap((world) => [
+    world.title,
+    ...world.words.map((word) => word.label),
+    ...world.spots.map((spot) => spot.surprise.label),
+  ]),
+  'Waar is de poes?',
+  'Kiekeboe, waar is de poes?',
+  'Tik maar op de poes!',
+  'Kiekeboe! Daar is de poes!',
+  'Hopla! Gevonden!',
+  'Kiekeboe! Kriebel op mijn buikje!',
+  'Miauw! Goed gevonden!',
+  'Lekker kriebelen!',
+  'Hopla, blij!',
+  'Hallo lieverd!',
+  'Even lekker rekken!',
+  'Prrr, wat fijn!',
+  'Lekker visje! Hap hap!',
+  'Slurp slurp, lekkere melk!',
+  'Spelen met het bolletje wol!',
+  'oranje',
+  'geel',
+  'blauw',
+  'groen',
+  'Aaien en voeren!',
+  'Dierengeluiden!',
+  'Kleuren en muziek!',
+  'Het wordt langzaam avond. Zo meteen gaat de poes slapen.',
+  'Dag dag! De poes gaat lekker slapen. Welterusten!',
+  'Nederlandse stem aan',
+];
+
+audio.preloadVoice(SPOKEN_LINES);
 initCoverScreen();
 initControls();
 renderKiekeboeWorld({ announce: false });
