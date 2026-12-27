@@ -6,8 +6,10 @@
  */
 
 const MUSIC_URL = './muziek/poes-waggelt.mp3';
-const MUSIC_VOLUME = 0.16;
-const MUSIC_VOLUME_DURING_SPEECH = 0.05;
+// Het bestand bevat na de lus van 40 s nog een stukje van het begin, zodat herhalen naadloos klinkt
+const MUSIC_LOOP = { start: 0.5, end: 40.5 };
+const MUSIC_VOLUME = 0.22;
+const MUSIC_VOLUME_DURING_SPEECH = 0.07;
 
 /** Bestandsnaam van een opgenomen zin: 'Hopla, blij!' -> './stem/hopla-blij.mp3' */
 export function voiceClipUrl(text) {
@@ -172,6 +174,8 @@ export class ToddlerAudio {
     this.musicSource = this.ctx.createBufferSource();
     this.musicSource.buffer = buffer;
     this.musicSource.loop = true;
+    this.musicSource.loopStart = MUSIC_LOOP.start;
+    this.musicSource.loopEnd = MUSIC_LOOP.end;
     this.musicSource.connect(this.musicGain);
     this.musicSource.start();
     this._setMusicVolume(MUSIC_VOLUME, 1.2);

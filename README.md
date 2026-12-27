@@ -15,7 +15,7 @@ Interactief, rustig Nederlands prentenboek- en kiekeboespel in staande telefoonw
   6. Kattenrug rekken en groot gapen wanneer het bedtijd wordt
   7. Rechtop gedag zwaaien (*"Dag dag!"*) en opgerold in het rieten mandje gaan slapen
 - **4 niveaus** (oudermenu, standaard niveau 1): hele grote poes, halve poes, alleen het kopje, en klein kopje of staartpunt.
-- **Opgenomen stem en muziek** in de mappen `stem/` en `muziek/` (gemaakt met ElevenLabs, stem "Annie"). Elke zin in `SPOKEN_LINES` (app.js) hoort een opname te hebben; ontbreekt die, dan spreekt het toestel zelf.
+- **Opgenomen stem en muziek** in de mappen `stem/` en `muziek/` (stem: ElevenLabs, "Annie"; muziek: eigen melodie). Elke zin in `SPOKEN_LINES` (app.js) hoort een opname te hebben; ontbreekt die, dan spreekt het toestel zelf.
 - **Onthoudt instellingen** op het toestel: niveau, laatst gekozen speeltijd en de geluidsknoppen. De speeltijd start opnieuw bij het openen van het boek.
 - **Ouder-slot (2 seconden vasthouden)**: Geen afleidende navigatiebalk voor het kind. Alleen via het slotje rechtsboven kies je een andere activiteit (*Aaien & Voeren*, *Dierengeluiden*, *Kleuren & Muziek*), een specifieke zoekplaat of het instelbare slaap-slot (*Uit / 3 / 5 / 10 / 15 min* of *Nu slapen*).
 
