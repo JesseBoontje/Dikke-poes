@@ -495,6 +495,119 @@ button:focus-visible,
   }
 }
 
+/* 0. OPDUIKEN EN WEGDUIKEN tijdens het zoeken (hoe hoger het niveau, hoe korter hij te zien is).
+   De eerste keer begint hij in beeld; na een hint (from-hiding) komt hij net tevoorschijn. */
+.cat-popup {
+  transform-origin: 0 0;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-delay: -0.7s;
+}
+
+.cat-popup.from-hiding {
+  animation-delay: 0s;
+}
+
+.cat-popup.level-1 {
+  animation-name: cat-popup-1;
+  animation-duration: 6s;
+}
+
+.cat-popup.level-2 {
+  animation-name: cat-popup-2;
+  animation-duration: 6.5s;
+}
+
+.cat-popup.level-3 {
+  animation-name: cat-popup-3;
+  animation-duration: 7s;
+}
+
+.cat-popup.level-4 {
+  animation-name: cat-popup-4;
+  animation-duration: 8s;
+}
+
+@keyframes cat-popup-1 {
+  0%,
+  100% {
+    transform: translate(var(--hide-x), var(--hide-y)) scale(var(--hide-scale)) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+    opacity: 0;
+  }
+  4%,
+  78% {
+    opacity: 1;
+  }
+  8%,
+  74% {
+    transform: translate(var(--cat-x), var(--cat-y)) scale(1) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+  }
+  82% {
+    transform: translate(var(--hide-x), var(--hide-y)) scale(var(--hide-scale)) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+    opacity: 0;
+  }
+}
+
+@keyframes cat-popup-2 {
+  0%,
+  100% {
+    transform: translate(var(--hide-x), var(--hide-y)) scale(var(--hide-scale)) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+    opacity: 0;
+  }
+  4%,
+  60% {
+    opacity: 1;
+  }
+  8%,
+  56% {
+    transform: translate(var(--cat-x), var(--cat-y)) scale(1) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+  }
+  64% {
+    transform: translate(var(--hide-x), var(--hide-y)) scale(var(--hide-scale)) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+    opacity: 0;
+  }
+}
+
+@keyframes cat-popup-3 {
+  0%,
+  100% {
+    transform: translate(var(--hide-x), var(--hide-y)) scale(var(--hide-scale)) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+    opacity: 0;
+  }
+  4%,
+  44% {
+    opacity: 1;
+  }
+  8%,
+  40% {
+    transform: translate(var(--cat-x), var(--cat-y)) scale(1) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+  }
+  48% {
+    transform: translate(var(--hide-x), var(--hide-y)) scale(var(--hide-scale)) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+    opacity: 0;
+  }
+}
+
+@keyframes cat-popup-4 {
+  0%,
+  100% {
+    transform: translate(var(--hide-x), var(--hide-y)) scale(var(--hide-scale)) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+    opacity: 0;
+  }
+  4%,
+  30% {
+    opacity: 1;
+  }
+  8%,
+  26% {
+    transform: translate(var(--cat-x), var(--cat-y)) scale(1) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+  }
+  34% {
+    transform: translate(var(--hide-x), var(--hide-y)) scale(var(--hide-scale)) translate(calc(-1 * var(--cat-x)), calc(-1 * var(--cat-y)));
+    opacity: 0;
+  }
+}
+
 /* 1. GLUREN (kopje piept omhoog of staartpunt zwiept achter verstopplek) */
 .cat-peek-bob {
   animation: cat-peek-cycle 3.4s ease-in-out infinite;
@@ -1341,5 +1454,9 @@ button:focus-visible,
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .cat-popup {
+    animation: none !important;
   }
 }

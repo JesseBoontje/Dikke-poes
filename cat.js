@@ -161,7 +161,7 @@ export function renderCatGroup(pose = 'sit', { prefix = 'cat' } = {}) {
 
           <g class="cat-body-bob">
             <!-- Achterste pootjes -->
-            <g transform="translate(70, 128)">
+            <g transform="translate(92, 128)">
               <g class="cat-leg-bl">
                 <path d="M -8 0 C -12 18, -11 33, -6 43 C -1 47, 10 47, 13 41 C 14 31, 11 15, 8 0 Z"
                   fill="${FUR_DEEP}" stroke="${INK}" stroke-width="2.3" stroke-linejoin="round" />
@@ -215,11 +215,12 @@ export function renderCatGroup(pose = 'sit', { prefix = 'cat' } = {}) {
             <path d="M 118 75 Q 116 92 118 106" fill="none" stroke="${STRIPE}" stroke-width="4.2" stroke-linecap="round" opacity="0.3" />
 
             <!-- Voorste pootjes die naadloos uit de buik lopen (open bovenzijde zonder dwarsstreep) -->
-            <g transform="translate(62, 126)">
+            <!-- Achterpoot begint binnen de romp, zodat er ook tijdens het lopen geen gat tussen romp en poot valt -->
+            <g transform="translate(76, 124)">
               <g class="cat-leg-br">
-                <path d="M -9 -4 C -14 16, -13 35, -7 46 C -1 50, 11 50, 14 43 C 15 32, 12 16, 9 -4"
+                <path d="M -10 -3 C -15 14, -14 35, -8 48 C -2 52, 10 52, 13 45 C 15 34, 13 14, 10 -2"
                   fill="url(#${prefix}-fur)" stroke="${INK}" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" />
-                <path d="M 0 47 Q 1 42 2 39 M 6 47 Q 7 42 7 39" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" />
+                <path d="M -1 49 Q 0 44 1 41 M 5 49 Q 6 44 6 41" fill="none" stroke="${INK}" stroke-width="1.9" stroke-linecap="round" />
               </g>
             </g>
 

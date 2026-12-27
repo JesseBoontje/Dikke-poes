@@ -5,6 +5,9 @@
  * Bevat dierengeluiden, voorwerpgeluidjes uit het zoekboek, kattenreacties en een slaapliedje.
  */
 
+const MEOWS = ['./geluid/miauw-1.mp3', './geluid/miauw-2.mp3'];
+const SOFT_MEOW = './geluid/miauw-zacht.mp3';
+const PURR = './geluid/spinnen.mp3';
 const MUSIC_URL = './muziek/poes-waggelt.mp3';
 // Het bestand bevat na de lus van 40 s nog een stukje van het begin, zodat herhalen naadloos klinkt
 const MUSIC_LOOP = { start: 0.5, end: 40.5 };
@@ -35,9 +38,10 @@ export class ToddlerAudio {
     this._initVoices();
   }
 
-  /** Haalt alle opgenomen zinnen alvast op, zodat de stem direct klinkt. */
+  /** Haalt alle opgenomen zinnen en poezengeluiden alvast op, zodat ze direct klinken. */
   preloadVoice(texts) {
     [...new Set(texts)].forEach((text) => this._fetchClip(voiceClipUrl(text)));
+    [...MEOWS, SOFT_MEOW, PURR].forEach((url) => this._fetchClip(url));
   }
 
   _fetchClip(url) {
@@ -278,76 +282,31 @@ export class ToddlerAudio {
     }
   }
 
-  playMeow(quiet = false) {
-    const ctx = this._ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    const osc = ctx.createOscillator();
-    const filter = ctx.createBiquadFilter();
-    const gain = ctx.createGain();
-
-    osc.type = 'triangle';
-    if (quiet) {
-      osc.frequency.setValueAtTime(590, now);
-      osc.frequency.exponentialRampToValueAtTime(810, now + 0.11);
-      osc.frequency.exponentialRampToValueAtTime(530, now + 0.3);
-    } else {
-      osc.frequency.setValueAtTime(490, now);
-      osc.frequency.exponentialRampToValueAtTime(760, now + 0.14);
-      osc.frequency.exponentialRampToValueAtTime(410, now + 0.48);
-    }
-
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(1060, now);
-    filter.Q.setValueAtTime(2.0, now);
-
-    const peak = quiet ? 0.12 : 0.25;
-    const dur = quiet ? 0.32 : 0.5;
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.05);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
-
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+  async _playClip(url, volume) {
+    if (!this._ensureCtx()) return null;
+    const buffer = await this._loadBuffer(url);
+    if (!buffer || !this.sfxEnabled) return null;
+    const source = this.ctx.createBufferSource();
+    const gain = this.ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = volume;
+    source.connect(gain);
+    gain.connect(this.ctx.destination);
+    source.start();
+    return source;
   }
 
-  playPurr(gentle = false) {
-    const ctx = this._ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
+  playMeow(quiet = false) {
+    if (quiet) this._playClip(SOFT_MEOW, 0.7);
+    else this._playClip(MEOWS[Math.floor(Math.random() * MEOWS.length)], 0.6);
+  }
 
-    const osc = ctx.createOscillator();
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    const gain = ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(86, now);
-
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(23, now);
-    lfoGain.gain.setValueAtTime(gentle ? 0.045 : 0.085, now);
-
-    const peak = gentle ? 0.075 : 0.135;
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(peak, now + 0.1);
-    gain.gain.linearRampToValueAtTime(peak * 0.85, now + 0.52);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
-
-    lfo.connect(lfoGain);
-    lfoGain.connect(gain.gain);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc.start(now);
-    lfo.start(now);
-    osc.stop(now + 0.8);
-    lfo.stop(now + 0.8);
+  /** Spinnen; een nieuw spinnetje vervangt het vorige, zodat ze niet over elkaar heen klinken. */
+  async playPurr(gentle = false) {
+    const source = await this._playClip(PURR, gentle ? 0.45 : 0.8);
+    if (!source) return;
+    if (this.purrSource) this.purrSource.stop();
+    this.purrSource = source;
   }
 
   playYawn() {

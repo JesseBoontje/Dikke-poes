@@ -24,10 +24,10 @@ const audio = new ToddlerAudio();
  * gelden voor niveau 1 t/m 3; niveau 4 gebruikt de kleine gluurplekjes uit worlds.js.
  */
 const LEVELS = {
-  1: { pose: 'sit', top: 31, height: 154, scale: 1.1, visible: 0.8, tapMargin: 34, hintMs: 3500 },
-  2: { pose: 'sit', top: 31, height: 154, scale: 0.86, visible: 0.56, tapMargin: 18, hintMs: 4500 },
-  3: { pose: 'peek-head', top: 83, height: 83, scale: 0.78, visible: 0.8, tapMargin: 8, hintMs: 5400 },
-  4: { hintMs: 6200 },
+  1: { pose: 'sit', top: 31, height: 154, scale: 1.1, visible: 0.8, tapMargin: 34, hintMs: 6000 },
+  2: { pose: 'sit', top: 31, height: 154, scale: 0.86, visible: 0.56, tapMargin: 18, hintMs: 6500 },
+  3: { pose: 'peek-head', top: 83, height: 83, scale: 0.78, visible: 0.8, tapMargin: 8, hintMs: 7000 },
+  4: { hintMs: 8000 },
 };
 const TITLE_BOTTOM = 84; // onderkant van de titel in de plaat
 
@@ -265,11 +265,27 @@ function placeHiddenCat(world) {
     node.parentNode.appendChild(stage.querySelector('#active-cat-layer'));
   }
 
-  node.querySelector('.cat-peek-slot').innerHTML = `
-    <g class="cat-peek-holder" transform="${transform}">
-      ${renderCatGroup(pose, { prefix: 'scene-cat' })}
+  const slot = node.querySelector('.cat-peek-slot');
+  slot.innerHTML = `
+    <g class="cat-popup level-${STATE.level}">
+      <g class="cat-peek-holder" transform="${transform}">
+        ${renderCatGroup(pose, { prefix: 'scene-cat' })}
+      </g>
     </g>
   `;
+
+  // Opduiken en wegduiken: de poes krimpt tot hij helemaal achter de verstopplek past
+  const popup = slot.querySelector('.cat-popup');
+  const cat = popup.getBBox();
+  const fit = Math.min((box.width * 0.6) / cat.width, (box.height * 0.6) / cat.height, 1);
+  const vars = {
+    '--cat-x': cat.x + cat.width / 2,
+    '--cat-y': cat.y + cat.height / 2,
+    '--hide-x': box.x + box.width / 2,
+    '--hide-y': box.y + box.height / 2,
+  };
+  Object.entries(vars).forEach(([name, value]) => popup.style.setProperty(name, `${value}px`));
+  popup.style.setProperty('--hide-scale', fit);
 }
 
 function scheduleIdleHint() {
@@ -283,6 +299,14 @@ function scheduleIdleHint() {
       activeSpotEl.classList.remove('hinting', 'rustling');
       void activeSpotEl.offsetWidth;
       activeSpotEl.classList.add('hinting', 'rustling');
+      // Zit de poes net weggedoken, laat hem dan bij zijn miauw meteen opduiken
+      const popup = activeSpotEl.querySelector('.cat-popup');
+      if (Number(getComputedStyle(popup).opacity) < 0.1) {
+        const levelClass = `level-${STATE.level}`;
+        popup.classList.remove(levelClass);
+        popup.getBoundingClientRect();
+        popup.classList.add('from-hiding', levelClass);
+      }
       audio.playMeow(true);
     }
     scheduleIdleHint();
@@ -462,7 +486,7 @@ function handleSpotTap(idx, spotNode, world) {
   STATE.catFound = true;
   clearTimeout(STATE.hintTimer);
 
-  const peekHolder = spotNode.querySelector('.cat-peek-holder');
+  const peekHolder = spotNode.querySelector('.cat-popup');
   if (peekHolder) peekHolder.remove();
   spotNode.classList.add('opened');
 
@@ -526,11 +550,11 @@ function handleSpotTap(idx, spotNode, world) {
   // Na aankomst in het midden: voer de karakterbeweging uit
   setTimeout(() => {
     if (!STATE.catFound || STATE.mode !== 'kiekeboe' || !mover.isConnected) return;
+    audio.playPurr(false);
     if (sequence === 0) {
       mover.innerHTML = renderCatGroup('wave', { prefix: 'scene-cat' });
     } else if (sequence === 2) {
       mover.innerHTML = renderCatGroup('roll', { prefix: 'scene-cat' });
-      audio.playPurr(false);
     } else if (sequence === 3) {
       mover.innerHTML = renderCatGroup('stretch', { prefix: 'scene-cat' });
       setTimeout(() => {
